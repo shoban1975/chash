@@ -103,7 +103,7 @@ int chash_remove(chash_t *h, const char *key) {
         if (h->keys[idx] == NULL) return 0;
         if (h->keys[idx] != TOMB && strcmp(h->keys[idx], key) == 0) {
             free(h->keys[idx]);
-            h->keys[idx] = TOMB;
+            h->keys[idx] = NULL;
             h->size--;
             return 1;
         }
@@ -129,8 +129,15 @@ static int chash_resize(chash_t *h, size_t new_cap) {
     }
     for (size_t i = 0; i < h->cap; i++) {
         if (h->keys[i] && h->keys[i] != TOMB) {
-            new_keys[i]   = h->keys[i];
-            new_values[i] = h->values[i];
+            size_t s = fnv1a(h->keys[i]) % new_cap;
+            for (size_t j = 0; j < new_cap; j++) {
+                size_t idx = (s + j) % new_cap;
+                if (new_keys[idx] == NULL) {
+                    new_keys[idx]   = h->keys[i];
+                    new_values[idx] = h->values[i];
+                    break;
+                }
+            }
         }
     }
     free(h->keys);

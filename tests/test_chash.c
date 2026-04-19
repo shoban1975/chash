@@ -99,12 +99,48 @@ static void test_resize_preserves_all_keys(void) {
     chash_destroy(h);
 }
 
+/* Test 6: when keys collide and are placed past their home slot by the
+ * probe sequence, removing a key from earlier in the chain must NOT
+ * make the surviving keys past it unreachable. The remove path has to
+ * preserve the probe chain so that lookup can still walk past the
+ * deleted slot to find later collision entries. */
+static void test_remove_preserves_probe_chain(void) {
+    /* cap=64 with 40 keys keeps load factor at 0.625 so no resize fires
+     * and the probe chains stay stable for the duration of the test. */
+    chash_t *h = chash_create(64);
+    assert(h);
+    char buf[16];
+    for (int i = 0; i < 40; i++) {
+        snprintf(buf, sizeof buf, "key%02d", i);
+        assert(chash_insert(h, buf, i));
+    }
+    assert(chash_size(h) == 40);
+    /* Remove every even-indexed key. With 40 colliding keys in 64 slots,
+     * many odd-indexed survivors were placed past one or more even keys
+     * via collision. Their lookups must still succeed after removal. */
+    for (int i = 0; i < 40; i += 2) {
+        snprintf(buf, sizeof buf, "key%02d", i);
+        assert(chash_remove(h, buf));
+    }
+    assert(chash_size(h) == 20);
+    int v;
+    int survivors_found = 0;
+    for (int i = 1; i < 40; i += 2) {
+        snprintf(buf, sizeof buf, "key%02d", i);
+        v = -1;
+        if (chash_lookup(h, buf, &v) && v == i) survivors_found++;
+    }
+    assert(survivors_found == 20);
+    chash_destroy(h);
+}
+
 int main(void) {
-    run("test_basic_insert_lookup",     test_basic_insert_lookup);
-    run("test_remove_then_lookup",      test_remove_then_lookup);
-    run("test_overwrite_existing_key",  test_overwrite_existing_key);
-    run("test_collision_lookup",        test_collision_lookup);
-    run("test_resize_preserves_all_keys", test_resize_preserves_all_keys);
+    run("test_basic_insert_lookup",         test_basic_insert_lookup);
+    run("test_remove_then_lookup",          test_remove_then_lookup);
+    run("test_overwrite_existing_key",      test_overwrite_existing_key);
+    run("test_collision_lookup",            test_collision_lookup);
+    run("test_resize_preserves_all_keys",   test_resize_preserves_all_keys);
+    run("test_remove_preserves_probe_chain", test_remove_preserves_probe_chain);
     printf("\nALL TESTS PASSED (%d / %d)\n", g_passed, g_total);
     return 0;
 }
