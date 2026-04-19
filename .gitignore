@@ -1,0 +1,14 @@
+*.o
+*.a
+*.exe
+*.out
+*.gch
+build/
+out/
+test_chash
+chash_demo
+core
+core.*
+vgcore.*
+.vscode/
+.idea/
